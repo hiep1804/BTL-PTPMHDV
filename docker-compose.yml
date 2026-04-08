@@ -1,0 +1,229 @@
+# Docker Compose — Multi-container orchestration
+# Run: docker compose up --build
+# Docs: https://docs.docker.com/compose/
+
+services:
+
+  # ─── Frontend ───────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    networks:
+      - app-network
+
+  # ─── API Gateway ────────────────────────────────
+  api-gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    ports:
+      - "8888:8080"
+    networks:
+      - app-network
+
+  # ─── Payment Service (Java) ─────────────────────
+  payment-service:
+    build:
+      context: ./services/payment-service
+      dockerfile: Dockerfile
+    ports:
+      - "${HOST_PORT:-5001}:${SERVICE_PORT:-5000}"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://payment-db:5432/${POSTGRES_DB:-payment_db}
+      - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER:-admin}
+      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:-changeme}
+      - SPRING_RABBITMQ_HOST=${RABBITMQ_HOST:-rabbitmq}
+      - SPRING_RABBITMQ_PORT=5672
+      - SPRING_RABBITMQ_USERNAME=${RABBITMQ_USER:-guest}
+      - SPRING_RABBITMQ_PASSWORD=${RABBITMQ_PASS:-guest}
+    env_file:
+      - .env
+    depends_on:
+      - rabbitmq
+      - payment-db
+    networks:
+      - app-network
+
+  # ─── Shared Infrastructure (uncomment as needed) ─
+  payment-db:
+    image: postgres:16-alpine
+    ports:
+      - "${DB_PORT:-5433}:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-payment_db}
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    volumes:
+      - payment-db-data:/var/lib/postgresql/data
+    networks:
+      - app-network
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_HOST_PORT:-6379}:6379"
+    networks:
+      - app-network
+
+  movie-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${MOVIE_POSTGRES_DB:-movie_db}
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    volumes:
+      - movie-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks:
+      - app-network
+
+  cinema-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${CINEMA_POSTGRES_DB:-cinema_db}
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    volumes:
+      - cinema-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks:
+      - app-network
+
+  movie-service:
+    build:
+      context: ./services/movie-service
+      dockerfile: Dockerfile
+    ports:
+      - "${MOVIE_HTTP_PORT:-5003}:5000"
+      - "${MOVIE_GRPC_PORT:-5013}:50051"
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-changeme}@movie-db:5432/${MOVIE_POSTGRES_DB:-movie_db}
+      - REDIS_URL=redis://redis:6379/0
+      - HTTP_PORT=5000
+      - GRPC_PORT=50051
+    depends_on:
+      movie-db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - app-network
+
+  cinema-service:
+    build:
+      context: ./services/cinema-service
+      dockerfile: Dockerfile
+    ports:
+      - "${CINEMA_HTTP_PORT:-5004}:5000"
+      - "${CINEMA_GRPC_PORT:-5014}:50051"
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-changeme}@cinema-db:5432/${CINEMA_POSTGRES_DB:-cinema_db}
+      - REDIS_URL=redis://redis:6379/0
+      - HTTP_PORT=5000
+      - GRPC_PORT=50051
+    depends_on:
+      cinema-db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - app-network
+
+  booking-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${BOOKING_POSTGRES_DB:-booking_db}
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    volumes:
+      - booking-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks:
+      - app-network
+
+  booking-service:
+    build:
+      context: ./services/booking-service
+      dockerfile: Dockerfile
+    ports:
+      - "${BOOKING_HTTP_PORT:-5006}:5000"
+    environment:
+      - DATABASE_URL=jdbc:postgresql://booking-db:5432/${BOOKING_POSTGRES_DB:-booking_db}
+      - HTTP_PORT=5000
+      - RABBITMQ_HOST=rabbitmq
+      - REDIS_HOST=redis
+    depends_on:
+      booking-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+      redis:
+        condition: service_started
+    networks:
+      - app-network
+
+  user-db:
+    image: mongo:6
+    ports:
+      - "${USER_DB_PORT:-27017}:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: changeme
+      MONGO_INITDB_DATABASE: user_db
+    volumes:
+      - user-db-data:/data/db
+    networks:
+      - app-network
+
+  user-service:
+    build:
+      context: ./services/user-service
+      dockerfile: Dockerfile
+    ports:
+      - "${USER_HTTP_PORT:-5005}:5000"
+    environment:
+      - HTTP_PORT=5000
+      - MONGO_URI=mongodb://admin:changeme@user-db:27017/user_db?authSource=admin
+      - JWT_SECRET=${JWT_SECRET:-super-secret-key-for-dev}
+      - JWT_EXPIRES_IN=1d
+    depends_on:
+      - user-db
+    networks:
+      - app-network
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  payment-db-data:
+  movie-db-data:
+  cinema-db-data:
+  user-db-data:
+  booking-db-data:

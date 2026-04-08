@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+// gRPC API for booking-service: showtimes and seat layout (resource data).
+service CinemaBooking {
+  rpc GetShowtime (GetShowtimeRequest) returns (Showtime);
+  rpc ListShowtimes (ListShowtimesRequest) returns (ListShowtimesResponse);
+  rpc GetSeatMap (GetSeatMapRequest) returns (GetSeatMapResponse);
+}
+
+message GetShowtimeRequest {
+  int64 id = 1;
+}
+
+message Showtime {
+  int64 id = 1;
+  int64 movie_id = 2;
+  int64 screen_id = 3;
+  int64 cinema_id = 4;
+  string starts_at_iso = 5;
+  double base_price = 6;
+}
+
+message ListShowtimesRequest {
+  optional int64 movie_id = 1;
+  optional int64 cinema_id = 2;
+}
+
+message ListShowtimesResponse {
+  repeated Showtime showtimes = 1;
+}
+
+message GetSeatMapRequest {
+  int64 showtime_id = 1;
+}
+
+message Seat {
+  int64 id = 1;
+  string row_label = 2;
+  int32 seat_number = 3;
+  string seat_type = 4;
+  int64 screen_id = 5;
+}
+
+message GetSeatMapResponse {
+  int64 showtime_id = 1;
+  int64 screen_id = 2;
+  repeated Seat seats = 3;
+}

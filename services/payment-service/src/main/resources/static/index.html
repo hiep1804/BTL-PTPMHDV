@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Booking - Payment Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --bg: #f8fafc;
+            --text: #1e293b;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.875rem;
+            font-weight: 700;
+        }
+
+        .card {
+            background: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            padding: 1.5rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        th {
+            text-align: left;
+            padding: 0.75rem;
+            border-bottom: 2px solid #e2e8f0;
+            color: #64748b;
+            font-size: 0.875rem;
+            text-transform: uppercase;
+        }
+
+        td {
+            padding: 1rem 0.75rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+            margin-right: 0.5rem;
+        }
+
+        .btn-success { background-color: var(--success); color: white; }
+        .btn-success:hover { background-color: #16a34a; }
+
+        .btn-danger { background-color: var(--danger); color: white; }
+        .btn-danger:hover { background-color: #dc2626; }
+
+        .btn-refresh { background-color: var(--primary); color: white; }
+
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎬 Payment Dashboard (Hiệp)</h1>
+            <button class="btn btn-refresh" onclick="fetchPending()">Refresh</button>
+        </header>
+
+        <div class="card">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Booking ID</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="payment-table">
+                    <!-- Data will be loaded here -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        async function fetchPending() {
+            const response = await fetch('/api/payments/pending');
+            const data = await response.json();
+            const tbody = document.getElementById('payment-table');
+            tbody.innerHTML = '';
+
+            data.forEach(p => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${p.bookingId}</td>
+                    <td>${p.amount.toLocaleString()} VND</td>
+                    <td><span class="status-badge">${p.status}</span></td>
+                    <td>
+                        <button class="btn btn-success" onclick="processPayment('${p.id}', 'SUCCESS')">Approve</button>
+                        <button class="btn btn-danger" onclick="processPayment('${p.id}', 'FAILED')">Reject</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 2rem;">No pending payments.</td></tr>';
+            }
+        }
+
+        async function processPayment(id, status) {
+            if (!confirm(`Are you sure you want to mark this as ${status}?`)) return;
+
+            const response = await fetch('/api/payments/process', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ paymentId: id, status: status })
+            });
+
+            if (response.ok) {
+                alert('Payment processed successfully!');
+                fetchPending();
+            } else {
+                alert('Error processing payment.');
+            }
+        }
+
+        // Initial load
+        fetchPending();
+        // Auto refresh every 10 seconds
+        setInterval(fetchPending, 10000);
+    </script>
+</body>
+</html>

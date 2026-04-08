@@ -1,0 +1,139 @@
+# ============================================
+# Cinema Service — OpenAPI 3.0 Specification
+# Docs: https://swagger.io/specification/
+# ============================================
+openapi: 3.0.3
+info:
+  title: Cinema Service API
+  description: |
+    Cinemas, showtimes, and seat maps. 
+    gRPC (`CinemaBooking`) is documented in `services/cinema-service/proto/cinema_booking.proto`.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5004
+    description: Docker mapped HTTP port
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /api/v1/cinemas:
+    get:
+      summary: List cinemas
+      operationId: listCinemas
+      responses:
+        "200":
+          description: Cinemas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Cinema"
+
+  /api/v1/showtimes:
+    get:
+      summary: List showtimes
+      operationId: listShowtimes
+      parameters:
+        - name: movie_id
+          in: query
+          schema:
+            type: integer
+        - name: cinema_id
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Showtimes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Showtime"
+
+  /api/v1/showtimes/{showtime_id}:
+    get:
+      summary: Get showtime
+      operationId: getShowtime
+      parameters:
+        - name: showtime_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Showtime"
+        "404":
+          description: Not found
+
+  /api/v1/showtimes/{showtime_id}/seats:
+    get:
+      summary: Seat layout for showtime screen
+      operationId: getSeats
+      parameters:
+        - name: showtime_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Seat"
+        "404":
+          description: Not found
+
+components:
+  schemas:
+    Cinema:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        address: { type: string }
+        city: { type: string }
+    Showtime:
+      type: object
+      properties:
+        id: { type: integer }
+        movie_id: { type: integer }
+        screen_id: { type: integer }
+        cinema_id: { type: integer }
+        starts_at:
+          type: string
+          format: date-time
+        base_price:
+          type: number
+    Seat:
+      type: object
+      properties:
+        id: { type: integer }
+        screen_id: { type: integer }
+        row_label: { type: string }
+        seat_number: { type: integer }
+        seat_type: { type: string }

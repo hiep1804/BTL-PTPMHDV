@@ -1,0 +1,112 @@
+# ============================================
+# Booking Service — OpenAPI 3.0 Specification
+# Docs: https://swagger.io/specification/
+# ============================================
+openapi: 3.0.3
+info:
+  title: Booking Service API
+  description: |
+    API for managing ticket bookings in the Movie Booking App.
+    Handles seat locking and initiates the booking Saga.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5006
+    description: Local development server
+
+paths:
+  /bookings/health:
+    get:
+      summary: Health Check
+      operationId: healthCheck
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /bookings:
+    post:
+      summary: Create a new booking
+      operationId: createBooking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - userId
+                - showtimeId
+                - seatIds
+                - totalAmount
+              properties:
+                userId:
+                  type: string
+                showtimeId:
+                  type: integer
+                seatIds:
+                  type: string
+                  description: "Comma separated IDs of the seats"
+                totalAmount:
+                  type: number
+      responses:
+        '201':
+          description: Booking Created and marked as PENDING (Saga Initiated)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          description: Bad Request / Seats Already Locked
+
+  /bookings/user/{userId}:
+    get:
+      summary: Get bookings by user ID
+      operationId: getUserBookings
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of bookings for the user
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Booking'
+
+components:
+  schemas:
+    Booking:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        userId:
+          type: string
+        showtimeId:
+          type: integer
+          format: int64
+        seatIds:
+          type: string
+          description: "Comma separated IDs of the seats"
+        totalAmount:
+          type: number
+        status:
+          type: string
+          enum: [PENDING, CONFIRMED, CANCELLED]
+        createdAt:
+          type: string
+          format: date-time

@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+// gRPC API for booking-service and other consumers to read movie catalog.
+service MovieCatalog {
+  rpc GetMovie (GetMovieRequest) returns (Movie);
+  rpc ListMovies (ListMoviesRequest) returns (ListMoviesResponse);
+}
+
+message GetMovieRequest {
+  int64 id = 1;
+}
+
+message Movie {
+  int64 id = 1;
+  string title = 2;
+  int32 duration_minutes = 3;
+  string rating = 4;
+  string synopsis = 5;
+}
+
+message ListMoviesRequest {
+  // Optional substring filter on title (case-insensitive).
+  string title_query = 1;
+  int32 page_size = 2;
+}
+
+message ListMoviesResponse {
+  repeated Movie movies = 1;
+}

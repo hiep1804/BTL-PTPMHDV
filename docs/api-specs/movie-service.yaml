@@ -1,0 +1,90 @@
+# ============================================
+# Movie Service — OpenAPI 3.0 Specification
+# Docs: https://swagger.io/specification/
+# ============================================
+openapi: 3.0.3
+info:
+  title: Movie Service API
+  description: |
+    Movie catalog service.
+    gRPC (`MovieCatalog`) is documented in `services/movie-service/proto/movie_catalog.proto`.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5003
+    description: Docker mapped HTTP port
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /api/v1/movies:
+    get:
+      summary: List movies
+      operationId: listMovies
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Case-insensitive substring filter on title
+      responses:
+        "200":
+          description: Movies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Movie"
+
+  /api/v1/movies/{movie_id}:
+    get:
+      summary: Get movie by ID
+      operationId: getMovie
+      parameters:
+        - name: movie_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Movie found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Movie"
+        "404":
+          description: Not found
+
+components:
+  schemas:
+    Movie:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        duration_minutes:
+          type: integer
+        rating:
+          type: string
+        synopsis:
+          type: string
+          nullable: true
